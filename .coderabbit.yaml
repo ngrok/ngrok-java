@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit config: https://docs.coderabbit.ai/reference/configuration
+# Settings not set here fall back to the ngrok org's CodeRabbit settings.
+# Project conventions for reviews come from AGENTS.md / CLAUDE.md.
+inheritance: true
+reviews:
+  profile: chill
+  auto_review:
+    enabled: true
+    drafts: true
+  path_filters:
+    - "!**/Cargo.lock"
+    - "!flake.lock"
+  path_instructions:
+    - path: "ngrok-java-native/**/*.rs"
+      instructions: >-
+        JNI bindings (generated with jaffi at build time) over the `ngrok`
+        Rust crate. Flag panics or `unwrap`/`expect` that could cross the
+        JNI boundary, leaked local/global references, and Java exceptions
+        that are not raised or checked correctly.
+    - path: "**/*.java"
+      instructions: >-
+        Public Java SDK (com.ngrok) published to Maven Central (semver).
+        Flag breaking changes to public API, resources that are not closed
+        (AutoCloseable), and thread-safety problems. ngrok-java-17 and
+        ngrok-jetty should stay consistent with the core ngrok-java API.
+    - path: ".github/workflows/**"
+      instructions: >-
+        Check for least-privilege `permissions:`, no untrusted input or
+        secrets interpolated into `run:` scripts, and that new or changed
+        actions are pinned through .github/workflows/actions.lock.
