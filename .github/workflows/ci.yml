@@ -67,6 +67,22 @@ jobs:
         env:
           NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
 
+  # The scripts release-perform.yml signs and verifies the Windows jars with,
+  # against throwaway certificates and a local timestamp server.
+  windows-signing:
+    name: Windows signing scripts
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install osslsigncode and zip
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends osslsigncode zip unzip
+      - name: Test
+        run: scripts/test-windows-signing.sh
+
   udeps:
     name: Udeps
     runs-on: ubuntu-latest
