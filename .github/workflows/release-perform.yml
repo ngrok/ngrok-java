@@ -126,11 +126,93 @@ jobs:
           path: ngrok-java-native/target/ngrok-java-native-${{ github.event.inputs.releaseVersion }}-${{ matrix.config.artifact }}.jar
           retention-days: 1
 
+  # Authenticode-signs ngrok_java.dll inside the two Windows classifier jars,
+  # since Smart App Control blocks an unsigned library, and hands the deploy
+  # jobs the signed jars under the artifact names build-native used. The
+  # signing credentials are secrets of the protected release environment, and
+  # this job holds nothing else: it runs no Maven or Cargo build code, and
+  # never sees the OSSRH, GPG or NGROK_AUTHTOKEN secrets. It runs even when
+  # deploy is false, so a dry run exercises it.
+  sign-windows:
+    runs-on: ubuntu-24.04
+    environment: release
+    needs:
+      - build-native
+    permissions:
+      contents: read
+    outputs:
+      sha256sums: ${{ steps.hash.outputs.sha256sums }}
+    env:
+      X86_32_JAR: windows/ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_32.jar
+      X86_64_JAR: windows/ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_64.jar
+    steps:
+      # The workflow's own commit, not the release tag: the scripts that
+      # handle the credentials are the ones this workflow was reviewed with.
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      # The artifact actions stay on the versions build-native and the deploy
+      # jobs use, since they read what this job writes. Each tag must be in
+      # actions.lock for this workflow.
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_32
+          path: windows
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_64
+          path: windows
+      - name: Install osslsigncode and zip
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends osslsigncode zip unzip
+      - name: Extract ngrok_java.dll
+        run: |
+          scripts/windows-native-jar.sh extract "$X86_32_JAR" windows/ngrok_java-x86_32.dll
+          scripts/windows-native-jar.sh extract "$X86_64_JAR" windows/ngrok_java-x86_64.dll
+      - name: Sign ngrok_java.dll
+        run: scripts/sign-windows-native.sh windows/ngrok_java-x86_32.dll windows/ngrok_java-x86_64.dll
+        env:
+          WINDOWS_SIGN_API_KEY: ${{ secrets.WINDOWS_SIGN_API_KEY }}
+          WINDOWS_SIGN_CLIENT_CERT: ${{ secrets.WINDOWS_SIGN_CLIENT_CERT }}
+          WINDOWS_SIGN_CLIENT_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGN_CLIENT_CERT_PASSWORD }}
+          WINDOWS_SIGN_KEY_ALIAS: ${{ vars.WINDOWS_SIGN_KEY_ALIAS }}
+      - name: Put the signed ngrok_java.dll back in the jars
+        run: |
+          scripts/windows-native-jar.sh replace "$X86_32_JAR" windows/ngrok_java-x86_32.dll
+          scripts/windows-native-jar.sh replace "$X86_64_JAR" windows/ngrok_java-x86_64.dll
+      - name: Verify the jars' signatures
+        run: scripts/verify-windows-signing.sh "$X86_32_JAR" "$X86_64_JAR"
+        env:
+          WINDOWS_EXPECTED_SUBJECT: ${{ vars.WINDOWS_EXPECTED_SUBJECT }}
+      # The deploy jobs check the jars they download against these hashes,
+      # in scripts/check-signed-jars.sh.
+      - name: Hash the signed jars
+        id: hash
+        run: |
+          {
+            echo 'sha256sums<<EOF'
+            cd windows
+            sha256sum "$(basename "$X86_32_JAR")" "$(basename "$X86_64_JAR")"
+            echo EOF
+          } >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_32
+          path: ${{ env.X86_32_JAR }}
+          retention-days: 1
+          overwrite: true
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_64
+          path: ${{ env.X86_64_JAR }}
+          retention-days: 1
+          overwrite: true
+
   deploy-central:
     if: ${{ inputs.deploy }}
     runs-on: ubuntu-latest
     needs:
       - build-native
+      - sign-windows
     steps:
       - uses: actions/checkout@v4.4.0
         with:
@@ -150,6 +232,10 @@ jobs:
         with:
           path: ngrok-java-native/target/
       - run: mv ngrok-java-native/target/*/* ngrok-java-native/target/
+      - name: Check the Windows jars are the signed ones
+        run: scripts/check-signed-jars.sh ngrok-java-native/target
+        env:
+          SIGNED_JAR_SHA256SUMS: ${{ needs.sign-windows.outputs.sha256sums }}
       - name: Run mvn deploy
         run: mvn --batch-mode deploy --activate-profiles ci-distro,central-distro --fail-at-end
         env:
@@ -163,6 +249,7 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - build-native
+      - sign-windows
     steps:
       - uses: actions/checkout@v4.4.0
         with:
@@ -177,6 +264,10 @@ jobs:
         with:
           path: ngrok-java-native/target/
       - run: mv ngrok-java-native/target/*/* ngrok-java-native/target/
+      - name: Check the Windows jars are the signed ones
+        run: scripts/check-signed-jars.sh ngrok-java-native/target
+        env:
+          SIGNED_JAR_SHA256SUMS: ${{ needs.sign-windows.outputs.sha256sums }}
       - name: Run mvn deploy
         run: mvn --batch-mode deploy --activate-profiles ci-distro,github-distro --fail-at-end
         env:
