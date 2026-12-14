@@ -11,3 +11,41 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+
+  - package-ecosystem: "maven"
+    directories:
+      - "/" # parent pom; Dependabot follows its modules
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+    groups:
+      # Minor and patch updates land in one PR; majors stay separate.
+      maven:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "cargo"
+    directories:
+      - "/ngrok-java-native"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+    groups:
+      cargo:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "nix"
+    directories:
+      - "/" # flake.lock
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 3
+    groups:
+      nix-flake:
+        patterns: ["*"]
