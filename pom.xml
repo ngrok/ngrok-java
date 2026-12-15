@@ -171,6 +171,32 @@
     </build>
 
     <profiles>
+        <!-- CI turns this on with -Dngrok.skipOnlineTests=true when
+             NGROK_AUTHTOKEN isn't available (Dependabot, forks). It leaves
+             out the tests that need the token and the network, so the
+             offline tests still run. List new online tests here. It lives in
+             this pom so it doesn't switch off ngrok-java-native's
+             activeByDefault development profile. -->
+        <profile>
+            <id>skip-online-tests</id>
+            <activation>
+                <property>
+                    <name>ngrok.skipOnlineTests</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <test>!DataTest, !ReconnectTest#connectsWithEveryReconnectOptionSet</test>
+                            <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>github-distro</id>
             <distributionManagement>
