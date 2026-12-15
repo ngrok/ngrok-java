@@ -8,6 +8,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   online-tests-gate:
     # Online tests need NGROK_AUTHTOKEN. Forks, PRs from forks and Dependabot
