@@ -41,8 +41,6 @@ jobs:
   build:
     name: Build Ngrok Java
     needs: online-tests-gate
-    # Build even when the online tests are skipped.
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4.4.0
@@ -63,9 +61,9 @@ jobs:
         run: mvn --batch-mode verify
         env:
           NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
-      - name: Verification (online tests skipped)
+      - name: Verification (offline tests only)
         if: needs.online-tests-gate.outputs.enabled != 'true'
-        run: mvn --batch-mode verify -DskipTests
+        run: mvn --batch-mode verify -Dngrok.skipOnlineTests=true
 
   # We need to target older glibc (as old as possible) to support customers on very old Linux versions. 
   # If we end up needing to target older than 2.8, we will have to do a special workaround, as actions/checkout 
@@ -74,8 +72,6 @@ jobs:
   build-glibc-2_28:
     name: Build Ngrok Java (glibc 2.28)
     needs: online-tests-gate
-    # Build even when the online tests are skipped.
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     container: quay.io/pypa/manylinux_2_28_x86_64
     steps:
@@ -106,9 +102,9 @@ jobs:
         run: mvn --global-toolchains toolchains.xml --batch-mode verify
         env:
           NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
-      - name: Verification (online tests skipped)
+      - name: Verification (offline tests only)
         if: needs.online-tests-gate.outputs.enabled != 'true'
-        run: mvn --global-toolchains toolchains.xml --batch-mode verify -DskipTests
+        run: mvn --global-toolchains toolchains.xml --batch-mode verify -Dngrok.skipOnlineTests=true
 
   udeps:
     name: Udeps
