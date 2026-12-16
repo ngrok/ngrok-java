@@ -101,15 +101,48 @@ impl<'local> com_ngrok::RuntimeRs<'local> for RuntimeRsImpl<'local> {
 
 struct TracingLoggingLayer;
 
+thread_local! {
+    // Set while this thread is forwarding an event to the Java logger.
+    static FORWARDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+// Clears FORWARDING when on_event returns or unwinds.
+struct ForwardingGuard;
+
+impl Drop for ForwardingGuard {
+    fn drop(&mut self) {
+        let _ = FORWARDING.try_with(|f| f.set(false));
+    }
+}
+
 impl<S> tracing_subscriber::Layer<S> for TracingLoggingLayer
 where
     S: tracing::Subscriber,
 {
+    // The jni crate logs every JNI call at trace level. Forwarding those
+    // would log the logging, so leave them out.
+    fn enabled(
+        &self,
+        metadata: &tracing::Metadata<'_>,
+        _ctx: tracing_subscriber::layer::Context<'_, S>,
+    ) -> bool {
+        !metadata.target().starts_with("jni")
+    }
+
     fn on_event(
         &self,
         event: &tracing::Event<'_>,
         _ctx: tracing_subscriber::layer::Context<'_, S>,
     ) {
+        // Forwarding calls into the JVM, and anything that logs on the way
+        // comes straight back here. Drop those events rather than recurse:
+        // since tracing-core 0.1.31 nothing upstream stops the loop when the
+        // subscriber is global, and it overflows the stack.
+        if FORWARDING.try_with(|f| f.replace(true)).unwrap_or(true) {
+            return;
+        }
+        let _guard = ForwardingGuard;
+
         let mut visitor = TracingEventVisitor {
             ..Default::default()
         };
