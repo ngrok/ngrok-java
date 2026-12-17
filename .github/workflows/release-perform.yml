@@ -129,6 +129,9 @@ jobs:
   deploy-central:
     if: ${{ inputs.deploy }}
     runs-on: ubuntu-latest
+    environment: maven-central
+    permissions:
+      contents: read
     needs:
       - build-native
     steps:
@@ -141,10 +144,10 @@ jobs:
             17
             11
           distribution: "temurin"
-          server-id: ossrh
+          server-id: central
           server-username: MAVEN_USERNAME
           server-password: MAVEN_PASSWORD
-          gpg-private-key: ${{ secrets.OSSRH_GPG_PRIVATE_KEY }}
+          gpg-private-key: ${{ secrets.CENTRAL_GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
       - uses: actions/download-artifact@v8.0.2
         with:
@@ -153,9 +156,9 @@ jobs:
       - name: Run mvn deploy
         run: mvn --batch-mode deploy --activate-profiles ci-distro,central-distro --fail-at-end
         env:
-          MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.OSSRH_TOKEN }}
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.OSSRH_GPG_PASSPHRASE }}
+          MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.CENTRAL_GPG_PASSPHRASE }}
           NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
 
   deploy-github:
