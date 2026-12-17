@@ -130,6 +130,8 @@ jobs:
     if: ${{ inputs.deploy }}
     runs-on: ubuntu-latest
     environment: maven-central
+    permissions:
+      contents: read
     needs:
       - build-native
     steps:
