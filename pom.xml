@@ -119,7 +119,10 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-gpg-plugin</artifactId>
-                    <version>3.0.1</version>
+                    <!-- 3.2.0 or later: setup-java passes the passphrase
+                         only through MAVEN_GPG_PASSPHRASE, which older
+                         versions do not read. -->
+                    <version>3.2.8</version>
                     <executions>
                         <execution>
                             <id>sign-artifacts</id>
