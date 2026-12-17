@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
       - main
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -17,7 +19,9 @@ jobs:
     # runs don't have it, so their online test jobs show as skipped. In this
     # repo a missing token is an error instead, so a lost secret can never
     # silently skip the tests (and skipped jobs would count as passing if they
-    # were ever made required status checks).
+    # were ever made required status checks). Merge queue runs (merge_group)
+    # always have the secret and are never treated as Dependabot or fork runs,
+    # so a missing token fails there instead of silently skipping online tests.
     name: Check online test credentials
     runs-on: ubuntu-latest
     permissions: {}
@@ -28,7 +32,7 @@ jobs:
         env:
           HAS_TOKEN: ${{ secrets.NGROK_AUTHTOKEN != '' }}
           IS_UPSTREAM: ${{ github.repository == 'ngrok/ngrok-java' }}
-          IS_DEPENDABOT: ${{ github.actor == 'dependabot[bot]' && github.ref != 'refs/heads/main' }}
+          IS_DEPENDABOT: ${{ github.actor == 'dependabot[bot]' && github.ref != 'refs/heads/main' && github.event_name != 'merge_group' }}
           IS_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if [ "$HAS_TOKEN" = true ]; then
