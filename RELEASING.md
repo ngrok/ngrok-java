@@ -33,7 +33,12 @@ Replace `X.Y.Z` with the release version, and `X.Y.(Z+1)` with the next one.
 
 4. **Publish from the Central Portal.** The workflow uploads and validates the bundle, but it does not publish it. Sign in at https://central.sonatype.com as `ngrok_publisher`, with the username and password from 1Password. Open Publishing Settings → Deployments, and check that the deployment is `VALIDATED` and lists every module. Then click Publish.
 
-   A version on Maven Central cannot be deleted or replaced. If the deployment looks wrong, drop it in the Portal, fix the problem, and run step 3 again.
+   A version on Maven Central cannot be deleted or replaced. If the deployment looks wrong, drop it in the Portal before you do anything else. What comes next depends on the cause:
+
+   - **The cause is outside the code**, for example a secret or a Portal setting. Fix it and run step 3 again with the same version. Release Perform builds the same tagged commit again.
+   - **The cause needs a code change.** Do not move the `vX.Y.Z` tag. Merge the fix, then release it as `X.Y.(Z+1)` from step 1. Release Perform always builds the commit that the tag points to, so a run of step 3 with the old version builds the old code.
+
+   The `deploy-github` job does not wait for approval, so GitHub Packages can already hold `X.Y.Z` when you drop the Central deployment. GitHub Packages does not accept the same version twice, so a second run of step 3 with the same version fails at `deploy-github`. Delete that version from the package's page on GitHub first, or ignore the failure if only `deploy-central` needs to succeed.
 
 5. **Set the next development version.** On a branch from `main`, change `X.Y.Z` to `X.Y.(Z+1)-SNAPSHOT` in every `pom.xml`. Open a pull request and merge it.
 
