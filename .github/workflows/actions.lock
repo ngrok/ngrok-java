@@ -25,12 +25,6 @@ workflows:
         - 'actions/setup-java@v6.3.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@master'
-    '.github/workflows/release-prepare.yml':
-        - 'actions/cache@v6'
-        - 'actions/checkout@v7.0.1'
-        - 'actions/github-script@v9'
-        - 'actions/setup-java@v6.3.0'
-        - 'dtolnay/rust-toolchain@master'
 dependencies:
     'actions/cache@v3':
         ref: 'v3'
