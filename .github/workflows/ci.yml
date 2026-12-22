@@ -24,6 +24,7 @@ jobs:
     # so a missing token fails there instead of silently skipping online tests.
     name: Check online test credentials
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions: {}
     outputs:
       enabled: ${{ steps.check.outputs.enabled }}
@@ -49,6 +50,7 @@ jobs:
     name: Build Ngrok Java
     needs: online-tests-gate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: dtolnay/rust-toolchain@master
@@ -80,6 +82,7 @@ jobs:
     name: Build Ngrok Java (glibc 2.28)
     needs: online-tests-gate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     container: quay.io/pypa/manylinux_2_28_x86_64
     steps:
       - uses: actions/checkout@v7.0.1
@@ -113,9 +116,27 @@ jobs:
         if: needs.online-tests-gate.outputs.enabled != 'true'
         run: mvn --global-toolchains toolchains.xml --batch-mode verify -Dngrok.skipOnlineTests=true
 
+  # The scripts release-perform.yml signs and verifies the Windows jars with,
+  # against throwaway certificates and a local timestamp server.
+  windows-signing:
+    name: Windows signing scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install osslsigncode and zip
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends osslsigncode zip unzip
+      - name: Test
+        run: scripts/test-windows-signing.sh
+
   udeps:
     name: Udeps
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs:
       - build
     steps:
@@ -135,6 +156,7 @@ jobs:
   fmt:
     name: Rustfmt
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs:
       - build
     steps:
@@ -146,6 +168,7 @@ jobs:
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs:
       - build
     steps:
