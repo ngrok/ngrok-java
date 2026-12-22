@@ -135,6 +135,7 @@ jobs:
   # deploy is false, so a dry run exercises it.
   sign-windows:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     environment: release
     needs:
       - build-native
