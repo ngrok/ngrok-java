@@ -58,7 +58,7 @@ jobs:
     runs-on: ${{ matrix.config.host }}
     container: ${{ matrix.config.container }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           ref: v${{ github.event.inputs.releaseVersion }}
       - uses: dtolnay/rust-toolchain@master
@@ -95,7 +95,7 @@ jobs:
           echo "AR_${adjusted_target}=${ndk_root}/llvm-ar" >> $GITHUB_ENV
           echo "CARGO_TARGET_${adjusted_target_upper}_LINKER=${ndk_root}/${compiler}" >> $GITHUB_ENV
       - name: Setup Java
-        uses: actions/setup-java@v4.9.1
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: "11"
           distribution: "temurin"
@@ -211,24 +211,27 @@ jobs:
   deploy-central:
     if: ${{ inputs.deploy }}
     runs-on: ubuntu-latest
+    environment: maven-central
+    permissions:
+      contents: read
     needs:
       - build-native
       - sign-windows
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           ref: v${{ github.event.inputs.releaseVersion }}
-      - uses: actions/setup-java@v4.9.1
+      - uses: actions/setup-java@v6.3.0
         with:
           java-version: |
             17
             11
           distribution: "temurin"
-          server-id: ossrh
+          server-id: central
           server-username: MAVEN_USERNAME
           server-password: MAVEN_PASSWORD
-          gpg-private-key: ${{ secrets.OSSRH_GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+          gpg-private-key: ${{ secrets.CENTRAL_GPG_PRIVATE_KEY }}
+          gpg-passphrase-env-var: MAVEN_GPG_PASSPHRASE
       - uses: actions/download-artifact@v8.0.2
         with:
           path: ngrok-java-native/target/
@@ -240,9 +243,9 @@ jobs:
       - name: Run mvn deploy
         run: mvn --batch-mode deploy --activate-profiles ci-distro,central-distro --fail-at-end
         env:
-          MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.OSSRH_TOKEN }}
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.OSSRH_GPG_PASSPHRASE }}
+          MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.CENTRAL_GPG_PASSPHRASE }}
           NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
 
   deploy-github:
@@ -252,10 +255,10 @@ jobs:
       - build-native
       - sign-windows
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           ref: v${{ github.event.inputs.releaseVersion }}
-      - uses: actions/setup-java@v4.9.1
+      - uses: actions/setup-java@v6.3.0
         with:
           java-version: |
             17

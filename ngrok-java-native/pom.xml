@@ -3,7 +3,7 @@
     <parent>
         <groupId>com.ngrok</groupId>
         <artifactId>ngrok-project</artifactId>
-        <version>1.2.0-SNAPSHOT</version>
+        <version>1.2.1</version>
     </parent>
 
     <modelVersion>4.0.0</modelVersion>
@@ -15,7 +15,7 @@
         <dependency>
             <groupId>com.ngrok</groupId>
             <artifactId>ngrok-java</artifactId>
-            <version>1.2.0-SNAPSHOT</version>
+            <version>1.2.1</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -59,6 +59,20 @@
                 <filtering>true</filtering>
             </resource>
         </resources>
+        <plugins>
+            <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- The native log level is set once per JVM, so run every
+                         test at trace. That puts the offline tests through the
+                         Rust-to-Java logging path too, which Dependabot PRs
+                         would otherwise never reach. -->
+                    <systemPropertyVariables>
+                        <org.slf4j.simpleLogger.log.com.ngrok.Runtime>trace</org.slf4j.simpleLogger.log.com.ngrok.Runtime>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
     </build>
 
     <profiles>

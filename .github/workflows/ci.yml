@@ -7,20 +7,58 @@ on:
   pull_request:
     branches:
       - main
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
 
 jobs:
+  online-tests-gate:
+    # Online tests need NGROK_AUTHTOKEN. Forks, PRs from forks and Dependabot
+    # runs don't have it, so their online test jobs show as skipped. In this
+    # repo a missing token is an error instead, so a lost secret can never
+    # silently skip the tests (and skipped jobs would count as passing if they
+    # were ever made required status checks). Merge queue runs (merge_group)
+    # always have the secret and are never treated as Dependabot or fork runs,
+    # so a missing token fails there instead of silently skipping online tests.
+    name: Check online test credentials
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        env:
+          HAS_TOKEN: ${{ secrets.NGROK_AUTHTOKEN != '' }}
+          IS_UPSTREAM: ${{ github.repository == 'ngrok/ngrok-java' }}
+          IS_DEPENDABOT: ${{ github.actor == 'dependabot[bot]' && github.ref != 'refs/heads/main' && github.event_name != 'merge_group' }}
+          IS_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ "$HAS_TOKEN" = true ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [ "$IS_UPSTREAM" = true ] && [ "$IS_DEPENDABOT" != true ] && [ "$IS_FORK_PR" != true ]; then
+            echo "::error::NGROK_AUTHTOKEN secret is missing or empty; online tests are required in this repository."
+            exit 1
+          else
+            echo "::notice::NGROK_AUTHTOKEN is not available to this run (fork or Dependabot); skipping online tests."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build Ngrok Java
+    needs: online-tests-gate
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
           targets: x86_64-unknown-linux-gnu
       - uses: $/.github/workflows/rust-cache
-      - uses: actions/setup-java@v4.9.1
+      - uses: actions/setup-java@v6.3.0
         with:
           java-version: |
             17
@@ -28,9 +66,13 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
       - name: Verification
-        run: mvn --batch-mode verify 
+        if: needs.online-tests-gate.outputs.enabled == 'true'
+        run: mvn --batch-mode verify
         env:
           NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
+      - name: Verification (offline tests only)
+        if: needs.online-tests-gate.outputs.enabled != 'true'
+        run: mvn --batch-mode verify -Dngrok.skipOnlineTests=true
 
   # We need to target older glibc (as old as possible) to support customers on very old Linux versions. 
   # If we end up needing to target older than 2.8, we will have to do a special workaround, as actions/checkout 
@@ -38,17 +80,18 @@ jobs:
   # https://github.com/actions/checkout/issues/1809
   build-glibc-2_28:
     name: Build Ngrok Java (glibc 2.28)
+    needs: online-tests-gate
     runs-on: ubuntu-latest
     timeout-minutes: 10
     container: quay.io/pypa/manylinux_2_28_x86_64
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
           targets: x86_64-unknown-linux-gnu
       - uses: $/.github/workflows/rust-cache
-      - uses: actions/setup-java@v4.9.1
+      - uses: actions/setup-java@v6.3.0
         with:
           java-version: |
             17
@@ -65,9 +108,13 @@ jobs:
           echo "JAVA_17_HOME=$JAVA_HOME_17_X64" >> $GITHUB_ENV
           echo "./apache-maven-3.9.12/bin/" >> $GITHUB_PATH
       - name: Verification
-        run: mvn --global-toolchains toolchains.xml --batch-mode verify 
+        if: needs.online-tests-gate.outputs.enabled == 'true'
+        run: mvn --global-toolchains toolchains.xml --batch-mode verify
         env:
           NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTHTOKEN }}
+      - name: Verification (offline tests only)
+        if: needs.online-tests-gate.outputs.enabled != 'true'
+        run: mvn --global-toolchains toolchains.xml --batch-mode verify -Dngrok.skipOnlineTests=true
 
   # The scripts release-perform.yml signs and verifies the Windows jars with,
   # against throwaway certificates and a local timestamp server.
@@ -93,10 +140,10 @@ jobs:
     needs:
       - build
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - uses: jrobsonchase/direnv-action@v0.7
       - uses: $/.github/workflows/rust-cache
-      - uses: actions/setup-java@v4.9.1
+      - uses: actions/setup-java@v6.3.0
         with:
           java-version: '11'
           distribution: 'temurin'
@@ -113,7 +160,7 @@ jobs:
     needs:
       - build
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - uses: jrobsonchase/direnv-action@v0.7
       - name: Rustfmt
         run: cargo fmt --all --manifest-path ngrok-java-native/Cargo.toml -- --check
@@ -125,10 +172,10 @@ jobs:
     needs:
       - build
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - uses: jrobsonchase/direnv-action@v0.7
       - uses: $/.github/workflows/rust-cache
-      - uses: actions/setup-java@v4.9.1
+      - uses: actions/setup-java@v6.3.0
         with:
           java-version: '11'
           distribution: 'temurin'
