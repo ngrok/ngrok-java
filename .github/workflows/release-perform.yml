@@ -148,17 +148,17 @@ jobs:
     steps:
       # The workflow's own commit, not the release tag: the scripts that
       # handle the credentials are the ones this workflow was reviewed with.
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       # The artifact actions stay on the versions build-native and the deploy
       # jobs use, since they read what this job writes. Each tag must be in
       # actions.lock for this workflow.
-      - uses: actions/download-artifact@v4.3.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_32
           path: windows
-      - uses: actions/download-artifact@v4.3.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_64
           path: windows
@@ -194,13 +194,13 @@ jobs:
             sha256sum "$(basename "$X86_32_JAR")" "$(basename "$X86_64_JAR")"
             echo EOF
           } >>"$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4.6.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_32
           path: ${{ env.X86_32_JAR }}
           retention-days: 1
           overwrite: true
-      - uses: actions/upload-artifact@v4.6.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: ngrok-java-native-${{ github.event.inputs.releaseVersion }}-windows-x86_64
           path: ${{ env.X86_64_JAR }}
