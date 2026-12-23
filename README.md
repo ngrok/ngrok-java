@@ -120,7 +120,7 @@ import java.nio.ByteBuffer;
 public class Quickstart {
     public static void main(String[] args) throws IOException {
         // Session.withAuthtokenFromEnv() will create a new session builder, pulling NGROK_AUTHTOKEN env variable.
-        // You can get your authtoken by registering at https://dashboard.ngrok.com
+        // Use an access token with the tunnel:start scope. Create one at https://dashboard.ngrok.com/access-tokens
         var sessionBuilder = Session.withAuthtokenFromEnv().metadata("my session");
         // Session.Builder let you customize different aspects of the session, see docs for details.
         // After customizing the builder, you connect:

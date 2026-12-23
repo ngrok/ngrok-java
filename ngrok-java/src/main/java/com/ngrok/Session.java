@@ -14,9 +14,12 @@ import java.util.Optional;
  */
 public interface Session extends AutoCloseable {
     /**
-     * Creates a new session {@link Builder} with specified ngrok authtoken
+     * Creates a new session {@link Builder} with the specified ngrok credential.
+     * Use an access token with the {@code tunnel:start} scope. Create one on the
+     * <a href="https://dashboard.ngrok.com/access-tokens">Access Tokens page</a>
+     * of the ngrok dashboard.
      *
-     * @param authtoken the authtoken
+     * @param authtoken the access token or authtoken
      * @return the builder
      */
     static Builder withAuthtoken(String authtoken) {
@@ -25,7 +28,7 @@ public interface Session extends AutoCloseable {
 
     /**
      * Creates a new session {@link Builder} resolving
-     * the ngrok authtoken from {@code NGROK_AUTHTOKEN} env variable
+     * the ngrok access token or authtoken from {@code NGROK_AUTHTOKEN} env variable
      *
      * @return the builder
      */
