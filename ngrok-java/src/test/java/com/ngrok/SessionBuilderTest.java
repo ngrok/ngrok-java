@@ -98,4 +98,36 @@ public class SessionBuilderTest {
         var e = assertThrows(IllegalArgumentException.class, () -> builder.reconnectMaxAttempts(-1));
         assertEquals("attempts must be at least 1, got -1", e.getMessage());
     }
+
+    @Test
+    public void heartbeatToleranceRefusesANegativeDuration() {
+        var builder = builder();
+        var e = assertThrows(IllegalArgumentException.class,
+                () -> builder.heartbeatTolerance(Duration.ofSeconds(-1)));
+        assertEquals("heartbeat tolerance must not be negative, got PT-1S", e.getMessage());
+        assertEquals(Optional.empty(), builder.getHeartbeatTolerance());
+    }
+
+    @Test
+    public void heartbeatToleranceKeepsZero() {
+        var builder = builder();
+        assertSame(builder, builder.heartbeatTolerance(Duration.ZERO));
+        assertEquals(Optional.of(Duration.ZERO), builder.getHeartbeatTolerance());
+    }
+
+    @Test
+    public void heartbeatIntervalRefusesANegativeDuration() {
+        var builder = builder();
+        var e = assertThrows(IllegalArgumentException.class,
+                () -> builder.heartbeatInterval(Duration.ofMillis(-1)));
+        assertEquals("heartbeat interval must not be negative, got PT-0.001S", e.getMessage());
+        assertEquals(Optional.empty(), builder.getHeartbeatInterval());
+    }
+
+    @Test
+    public void heartbeatSettersRefuseNull() {
+        var builder = builder();
+        assertThrows(NullPointerException.class, () -> builder.heartbeatTolerance(null));
+        assertThrows(NullPointerException.class, () -> builder.heartbeatInterval(null));
+    }
 }

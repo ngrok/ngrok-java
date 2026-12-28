@@ -223,8 +223,11 @@ public interface Session extends AutoCloseable {
         void heartbeat(long durationMs);
 
         /**
-         * Called when session times out (e.g. the heartbeat fails). The session will
+         * Called once when a heartbeat reply doesn't arrive within the heartbeat
+         * interval plus tolerance, as the session closes. The session will
          * automatically reconnect, but this gives the application a chance to react.
+         * It isn't called when the session closes because the heartbeat stream
+         * failed.
          */
         default void timeout() {}
     }
@@ -318,21 +321,34 @@ public interface Session extends AutoCloseable {
         /**
          * Sets the heartbeat interval for this builder
          *
-         * @param duration the interval duration
+         * @param duration the interval duration, zero or more
          * @return the builder instance
+         * @throws IllegalArgumentException if {@code duration} is negative
          */
         public Builder heartbeatInterval(Duration duration) {
+            Objects.requireNonNull(duration, "duration");
+            if (duration.isNegative()) {
+                throw new IllegalArgumentException("heartbeat interval must not be negative, got " + duration);
+            }
             this.heartbeatInterval = Optional.of(duration);
             return this;
         }
 
         /**
-         * Sets the heartbeat tolerance for this builder
+         * Sets the heartbeat tolerance for this builder: how long past the heartbeat
+         * interval the session waits for a heartbeat reply before it closes and
+         * reconnects. Tolerances under 1 second, including zero, are treated as
+         * 1 second.
          *
-         * @param duration the tolerance duration
+         * @param duration the tolerance duration, zero or more
          * @return the builder instance
+         * @throws IllegalArgumentException if {@code duration} is negative
          */
         public Builder heartbeatTolerance(Duration duration) {
+            Objects.requireNonNull(duration, "duration");
+            if (duration.isNegative()) {
+                throw new IllegalArgumentException("heartbeat tolerance must not be negative, got " + duration);
+            }
             this.heartbeatTolerance = Optional.of(duration);
             return this;
         }
