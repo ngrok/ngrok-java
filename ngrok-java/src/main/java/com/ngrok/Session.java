@@ -321,10 +321,15 @@ public interface Session extends AutoCloseable {
         /**
          * Sets the heartbeat interval for this builder
          *
-         * @param duration the interval duration
+         * @param duration the interval duration, zero or more
          * @return the builder instance
+         * @throws IllegalArgumentException if {@code duration} is negative
          */
         public Builder heartbeatInterval(Duration duration) {
+            Objects.requireNonNull(duration, "duration");
+            if (duration.isNegative()) {
+                throw new IllegalArgumentException("heartbeat interval must not be negative, got " + duration);
+            }
             this.heartbeatInterval = Optional.of(duration);
             return this;
         }
@@ -335,10 +340,15 @@ public interface Session extends AutoCloseable {
          * reconnects. Tolerances under 1 second, including zero, are treated as
          * 1 second.
          *
-         * @param duration the tolerance duration
+         * @param duration the tolerance duration, zero or more
          * @return the builder instance
+         * @throws IllegalArgumentException if {@code duration} is negative
          */
         public Builder heartbeatTolerance(Duration duration) {
+            Objects.requireNonNull(duration, "duration");
+            if (duration.isNegative()) {
+                throw new IllegalArgumentException("heartbeat tolerance must not be negative, got " + duration);
+            }
             this.heartbeatTolerance = Optional.of(duration);
             return this;
         }

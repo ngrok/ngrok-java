@@ -325,17 +325,20 @@ impl<'local> JavaUtilOptional<'local> {
         }
     }
 
-    fn of_duration_ms(self, env: JNIEnv<'local>) -> Option<Duration> {
+    /// The java.time.Duration this holds, in whole milliseconds. Session.Builder
+    /// refuses negative durations; a negative one that gets here anyway is an
+    /// error, not a panic.
+    fn of_duration_ms(self, env: JNIEnv<'local>) -> Result<Option<Duration>, String> {
         if self.is_present(env) {
             let d = self
                 .get(env)
                 .and_then(|o| env.call_method(o, "toMillis", "()J", &[]))
                 .and_then(|o| o.j())
                 .expect("cannot get duration millis");
-            let du: u64 = d.try_into().expect("cannot convert to unsigned");
-            Some(Duration::from_millis(du))
+            let du = u64::try_from(d).map_err(|_| format!("must not be negative, got {d} ms"))?;
+            Ok(Some(Duration::from_millis(du)))
         } else {
-            None
+            Ok(None)
         }
     }
 
@@ -875,6 +878,7 @@ impl<'local> com_ngrok::NativeSessionRs<'local> for NativeSessionRsImpl<'local> 
         if let Some(interval) = jsb
             .get_heartbeat_interval(self.env)
             .of_duration_ms(self.env)
+            .map_err(|e| io_exc(format!("heartbeatInterval: {e}")))?
         {
             bldr.heartbeat_interval(interval).map_err(io_exc)?;
         }
@@ -882,6 +886,7 @@ impl<'local> com_ngrok::NativeSessionRs<'local> for NativeSessionRsImpl<'local> 
         if let Some(tolerance) = jsb
             .get_heartbeat_tolerance(self.env)
             .of_duration_ms(self.env)
+            .map_err(|e| io_exc(format!("heartbeatTolerance: {e}")))?
         {
             bldr.heartbeat_tolerance(tolerance).map_err(io_exc)?;
         }
